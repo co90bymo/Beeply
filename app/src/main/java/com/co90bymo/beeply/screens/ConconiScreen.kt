@@ -19,14 +19,20 @@ import android.media.MediaPlayer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -39,8 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
+import androidx.core.content.ContextCompat
 
 import com.co90bymo.beeply.R
 
@@ -53,6 +59,16 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 import java.util.UUID
+
+// ---------------------------------------------------------
+// DATA CLASS FOR ONE 50 M MARKER
+// ---------------------------------------------------------
+
+data class HeartRateMeasurement(
+    val distance: Int,
+    val speedKmh: Double,
+    val heartRate: Int
+)
 
 @Composable
 fun ConconiScreen(
@@ -92,6 +108,18 @@ fun ConconiScreen(
 
     var segmentDurationSeconds by remember {
         mutableDoubleStateOf(180.0 / startKmh)
+    }
+
+    // ---------------------------------------------------------
+    // RESULTS
+    // ---------------------------------------------------------
+
+    var measurements by remember {
+        mutableStateOf<List<HeartRateMeasurement>>(emptyList())
+    }
+
+    var showResults by remember {
+        mutableStateOf(false)
     }
 
     // ---------------------------------------------------------
@@ -151,9 +179,6 @@ fun ConconiScreen(
 
         val flags = data[0].toInt() and 0xFF
 
-        // Bit 0:
-        // 0 = heart rate is UINT8
-        // 1 = heart rate is UINT16
         return if ((flags and 0x01) == 0) {
 
             if (data.size < 2) {
@@ -182,12 +207,16 @@ fun ConconiScreen(
                 status: Int,
                 newState: Int
             ) {
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                if (
+                    newState ==
+                    BluetoothProfile.STATE_CONNECTED
+                ) {
 
                     heartRateStatus = "Connected"
 
                     if (
-                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                        Build.VERSION.SDK_INT <
+                        Build.VERSION_CODES.S ||
                         ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.BLUETOOTH_CONNECT
@@ -223,7 +252,10 @@ fun ConconiScreen(
                 gatt: BluetoothGatt,
                 status: Int
             ) {
-                if (status != BluetoothGatt.GATT_SUCCESS) {
+                if (
+                    status !=
+                    BluetoothGatt.GATT_SUCCESS
+                ) {
 
                     heartRateStatus =
                         "Service discovery failed"
@@ -563,6 +595,20 @@ fun ConconiScreen(
     }
 
     // ---------------------------------------------------------
+    // END TEST
+    // ---------------------------------------------------------
+
+    fun finishTest() {
+
+        testJob?.cancel()
+        testJob = null
+
+        testRunning = false
+
+        showResults = true
+    }
+
+    // ---------------------------------------------------------
     // UI
     // ---------------------------------------------------------
 
@@ -597,13 +643,15 @@ fun ConconiScreen(
             )
 
             Text(
-                text = "Heart Rate: $heartRateStatus"
+                text =
+                    "Heart Rate: $heartRateStatus"
             )
 
             Button(
                 onClick = {
                     connectHeartRateMonitor()
-                }
+                },
+                enabled = !testRunning
             ) {
                 Text("Connect Heart Rate")
             }
@@ -653,7 +701,9 @@ fun ConconiScreen(
             LinearProgressIndicator(
                 progress = {
 
-                    if (segmentDurationSeconds > 0) {
+                    if (
+                        segmentDurationSeconds > 0
+                    ) {
 
                         (
                                 segmentElapsedSeconds /
@@ -671,17 +721,36 @@ fun ConconiScreen(
             )
         }
 
+        // -----------------------------------------------------
+        // START / END TEST BUTTON
+        // -----------------------------------------------------
+
         Button(
             onClick = {
 
                 if (testRunning) {
 
-                    // Stop the running test
+                    // -----------------------------------------
+                    // MANUALLY END TEST
+                    // -----------------------------------------
+
                     testJob?.cancel()
                     testJob = null
                     testRunning = false
 
-                    // Reset everything
+                    // Show whatever measurements
+                    // we collected so far.
+                    showResults = true
+
+                } else {
+
+                    // -----------------------------------------
+                    // START NEW TEST
+                    // -----------------------------------------
+
+                    measurements = emptyList()
+                    showResults = false
+
                     speedKmh = startKmh
                     distance = 0
                     elapsedSeconds = 0.0
@@ -689,19 +758,8 @@ fun ConconiScreen(
                     segmentDurationSeconds =
                         180.0 / startKmh
 
-                } else {
-
-                    // Start a new test
                     testJob = scope.launch {
 
-                        speedKmh = startKmh
-                        distance = 0
-                        elapsedSeconds = 0.0
-
-                        segmentDurationSeconds =
-                            180.0 / speedKmh
-
-                        segmentElapsedSeconds = 0.0
                         testRunning = true
 
                         val startTime =
@@ -710,49 +768,76 @@ fun ConconiScreen(
                         var segmentStartTime =
                             startTime
 
-                        val stopwatchJob = launch {
+                        val stopwatchJob =
+                            launch {
 
-                            while (true) {
+                                while (true) {
 
-                                val totalElapsed =
-                                    startTime
-                                        .elapsedNow()
-                                        .inWholeMilliseconds /
-                                            1000.0
+                                    val totalElapsed =
+                                        startTime
+                                            .elapsedNow()
+                                            .inWholeMilliseconds /
+                                                1000.0
 
-                                elapsedSeconds =
-                                    totalElapsed
+                                    elapsedSeconds =
+                                        totalElapsed
 
-                                segmentElapsedSeconds =
-                                    segmentStartTime
-                                        .elapsedNow()
-                                        .inWholeMilliseconds /
-                                            1000.0
+                                    segmentElapsedSeconds =
+                                        segmentStartTime
+                                            .elapsedNow()
+                                            .inWholeMilliseconds /
+                                                1000.0
 
-                                delay(100.milliseconds)
+                                    delay(100.milliseconds)
+                                }
                             }
-                        }
 
                         // Start of test
                         playLongBeep()
 
                         repeat(100) {
 
+                            // Calculate duration for
+                            // the CURRENT 50 m segment.
                             segmentDurationSeconds =
                                 180.0 / speedKmh
 
-                            segmentElapsedSeconds = 0.0
+                            segmentElapsedSeconds =
+                                0.0
 
+                            // Wait until the marker.
                             delay(
                                 segmentDurationSeconds.seconds
                             )
 
+                            // We reached the marker.
                             distance += 50
+
+                            // ---------------------------------
+                            // STORE HR AT THE 50 M MARKER
+                            // ---------------------------------
+
+                            measurements =
+                                measurements +
+                                        HeartRateMeasurement(
+                                            distance =
+                                                distance,
+                                            speedKmh =
+                                                speedKmh,
+                                            heartRate =
+                                                heartRate
+                                        )
+
+                            // ---------------------------------
+                            // BEEP / SPEED CHANGE
+                            // ---------------------------------
 
                             if (distance % 200 == 0) {
 
                                 playLongBeep()
 
+                                // Increase speed for
+                                // the NEXT 50 m segment.
                                 speedKmh += 0.5
 
                             } else {
@@ -760,13 +845,19 @@ fun ConconiScreen(
                                 playShortBeep()
                             }
 
+                            // New 50 m segment starts now.
                             segmentStartTime =
-                                TimeSource.Monotonic.markNow()
+                                TimeSource.Monotonic
+                                    .markNow()
 
-                            segmentElapsedSeconds = 0.0
+                            segmentElapsedSeconds =
+                                0.0
                         }
 
-                        // Test finished naturally
+                        // -------------------------------------
+                        // TEST FINISHED NATURALLY
+                        // -------------------------------------
+
                         stopwatchJob.cancel()
 
                         elapsedSeconds =
@@ -780,6 +871,9 @@ fun ConconiScreen(
 
                         testRunning = false
                         testJob = null
+
+                        // Show results automatically.
+                        showResults = true
                     }
                 }
             },
@@ -798,6 +892,10 @@ fun ConconiScreen(
             )
         }
 
+        // -----------------------------------------------------
+        // BACK BUTTON
+        // -----------------------------------------------------
+
         Button(
             onClick = {
                 navController.popBackStack()
@@ -808,6 +906,69 @@ fun ConconiScreen(
                 .wrapContentSize()
         ) {
             Text("Back")
+        }
+
+        // -----------------------------------------------------
+        // RESULTS POPUP
+        // -----------------------------------------------------
+
+        if (showResults) {
+
+            AlertDialog(
+                onDismissRequest = {
+                    showResults = false
+                },
+
+                title = {
+                    Text("Conconi Test Results")
+                },
+
+                text = {
+
+                    if (measurements.isEmpty()) {
+
+                        Text(
+                            "No 50 m measurements were recorded."
+                        )
+
+                    } else {
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .widthIn(
+                                    min = 250.dp,
+                                    max = 400.dp
+                                ),
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+
+                            items(
+                                items = measurements
+                            ) { measurement ->
+
+                                Text(
+                                    text =
+                                        "${measurement.distance} m   " +
+                                                "${measurement.speedKmh} km/h   " +
+                                                "${measurement.heartRate} BPM"
+                                )
+                            }
+                        }
+                    }
+                },
+
+                confirmButton = {
+
+                    TextButton(
+                        onClick = {
+                            showResults = false
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                }
+            )
         }
     }
 }

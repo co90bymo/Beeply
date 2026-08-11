@@ -1,6 +1,7 @@
 package com.co90bymo.beeply.screens
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
@@ -64,15 +65,30 @@ fun ConconiScreen(
     // Change the starting speed here
     val startKmh = 7.0
 
-    var speedKmh by remember { mutableDoubleStateOf(startKmh) }
-    var distance by remember { mutableIntStateOf(0) }
-    var elapsedSeconds by remember { mutableDoubleStateOf(0.0) }
+    var speedKmh by remember {
+        mutableDoubleStateOf(startKmh)
+    }
 
-    var testRunning by remember { mutableStateOf(false) }
-    var testJob by remember { mutableStateOf<Job?>(null) }
+    var distance by remember {
+        mutableIntStateOf(0)
+    }
+
+    var elapsedSeconds by remember {
+        mutableDoubleStateOf(0.0)
+    }
+
+    var testRunning by remember {
+        mutableStateOf(false)
+    }
+
+    var testJob by remember {
+        mutableStateOf<Job?>(null)
+    }
 
     // Current 50 m segment
-    var segmentElapsedSeconds by remember { mutableDoubleStateOf(0.0) }
+    var segmentElapsedSeconds by remember {
+        mutableDoubleStateOf(0.0)
+    }
 
     var segmentDurationSeconds by remember {
         mutableDoubleStateOf(180.0 / startKmh)
@@ -82,7 +98,10 @@ fun ConconiScreen(
     // HEART RATE
     // ---------------------------------------------------------
 
-    var heartRate by remember { mutableIntStateOf(0) }
+    var heartRate by remember {
+        mutableIntStateOf(0)
+    }
+
     var heartRateStatus by remember {
         mutableStateOf("Not connected")
     }
@@ -105,6 +124,7 @@ fun ConconiScreen(
 
     fun hasBluetoothPermissions(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.BLUETOOTH_SCAN
@@ -113,7 +133,9 @@ fun ConconiScreen(
                         context,
                         Manifest.permission.BLUETOOTH_CONNECT
                     ) == PackageManager.PERMISSION_GRANTED
+
         } else {
+
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION
@@ -122,6 +144,7 @@ fun ConconiScreen(
     }
 
     fun parseHeartRate(data: ByteArray): Int {
+
         if (data.isEmpty()) {
             return 0
         }
@@ -174,14 +197,16 @@ fun ConconiScreen(
                     }
 
                 } else if (
-                    newState == BluetoothProfile.STATE_DISCONNECTED
+                    newState ==
+                    BluetoothProfile.STATE_DISCONNECTED
                 ) {
 
                     heartRateStatus = "Disconnected"
                     heartRate = 0
 
                     if (
-                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                        Build.VERSION.SDK_INT <
+                        Build.VERSION_CODES.S ||
                         ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.BLUETOOTH_CONNECT
@@ -199,16 +224,23 @@ fun ConconiScreen(
                 status: Int
             ) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    heartRateStatus = "Service discovery failed"
+
+                    heartRateStatus =
+                        "Service discovery failed"
+
                     return
                 }
 
                 val service =
-                    gatt.getService(heartRateServiceUuid)
+                    gatt.getService(
+                        heartRateServiceUuid
+                    )
 
                 if (service == null) {
+
                     heartRateStatus =
                         "Heart rate service not found"
+
                     return
                 }
 
@@ -218,18 +250,22 @@ fun ConconiScreen(
                     )
 
                 if (characteristic == null) {
+
                     heartRateStatus =
                         "Heart rate characteristic not found"
+
                     return
                 }
 
                 if (
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    Build.VERSION.SDK_INT <
+                    Build.VERSION_CODES.S ||
                     ContextCompat.checkSelfPermission(
                         context,
                         Manifest.permission.BLUETOOTH_CONNECT
                     ) == PackageManager.PERMISSION_GRANTED
                 ) {
+
                     gatt.setCharacteristicNotification(
                         characteristic,
                         true
@@ -241,10 +277,30 @@ fun ConconiScreen(
                         )
 
                     if (descriptor != null) {
-                        descriptor.value =
-                            BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
 
-                        gatt.writeDescriptor(descriptor)
+                        if (
+                            Build.VERSION.SDK_INT >=
+                            Build.VERSION_CODES.TIRAMISU
+                        ) {
+
+                            gatt.writeDescriptor(
+                                descriptor,
+                                BluetoothGattDescriptor
+                                    .ENABLE_NOTIFICATION_VALUE
+                            )
+
+                        } else {
+
+                            @Suppress("DEPRECATION")
+                            descriptor.value =
+                                BluetoothGattDescriptor
+                                    .ENABLE_NOTIFICATION_VALUE
+
+                            @Suppress("DEPRECATION")
+                            gatt.writeDescriptor(
+                                descriptor
+                            )
+                        }
                     }
 
                     heartRateStatus =
@@ -261,11 +317,16 @@ fun ConconiScreen(
                     characteristic.uuid ==
                     heartRateMeasurementUuid
                 ) {
+
                     heartRate =
                         parseHeartRate(value)
                 }
             }
 
+            @Deprecated(
+                "Deprecated Android Bluetooth callback overload. " +
+                        "Kept for compatibility with older Android versions."
+            )
             @Suppress("DEPRECATION")
             override fun onCharacteristicChanged(
                 gatt: BluetoothGatt,
@@ -275,6 +336,7 @@ fun ConconiScreen(
                     characteristic.uuid ==
                     heartRateMeasurementUuid
                 ) {
+
                     heartRate =
                         parseHeartRate(
                             characteristic.value
@@ -295,39 +357,46 @@ fun ConconiScreen(
                 val device = result.device
 
                 heartRateStatus =
-                    "Found: ${device.name ?: "Heart Rate Monitor"}"
+                    "Found: ${
+                        device.name
+                            ?: "Heart Rate Monitor"
+                    }"
 
                 if (
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    Build.VERSION.SDK_INT <
+                    Build.VERSION_CODES.S ||
                     ContextCompat.checkSelfPermission(
                         context,
                         Manifest.permission.BLUETOOTH_CONNECT
                     ) == PackageManager.PERMISSION_GRANTED
                 ) {
-                    val scanner =
-                        bluetoothGatt
 
-                    // Stop scanning once we have found
-                    // a heart-rate device.
                     if (
                         ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.BLUETOOTH_SCAN
                         ) == PackageManager.PERMISSION_GRANTED
                     ) {
+
                         try {
+
+                            @Suppress("DEPRECATION")
                             val bluetoothAdapter =
-                                android.bluetooth.BluetoothAdapter
+                                BluetoothAdapter
                                     .getDefaultAdapter()
 
                             bluetoothAdapter
                                 ?.bluetoothLeScanner
                                 ?.stopScan(this)
-                        } catch (_: SecurityException) {
+
+                        } catch (
+                            _: SecurityException
+                        ) {
                         }
                     }
 
-                    heartRateStatus = "Connecting..."
+                    heartRateStatus =
+                        "Connecting..."
 
                     bluetoothGatt =
                         device.connectGatt(
@@ -338,7 +407,9 @@ fun ConconiScreen(
                 }
             }
 
-            override fun onScanFailed(errorCode: Int) {
+            override fun onScanFailed(
+                errorCode: Int
+            ) {
                 heartRateStatus =
                     "Scan failed: $errorCode"
             }
@@ -348,24 +419,30 @@ fun ConconiScreen(
     fun startHeartRateScan() {
 
         if (!hasBluetoothPermissions()) {
+
             heartRateStatus =
                 "Bluetooth permission required"
+
             return
         }
 
+        @Suppress("DEPRECATION")
         val bluetoothAdapter =
-            android.bluetooth.BluetoothAdapter
-                .getDefaultAdapter()
+            BluetoothAdapter.getDefaultAdapter()
 
         if (bluetoothAdapter == null) {
+
             heartRateStatus =
                 "Bluetooth not available"
+
             return
         }
 
         if (!bluetoothAdapter.isEnabled) {
+
             heartRateStatus =
                 "Turn Bluetooth on"
+
             return
         }
 
@@ -373,8 +450,10 @@ fun ConconiScreen(
             bluetoothAdapter.bluetoothLeScanner
 
         if (scanner == null) {
+
             heartRateStatus =
                 "BLE scanner unavailable"
+
             return
         }
 
@@ -383,7 +462,9 @@ fun ConconiScreen(
         val filter =
             ScanFilter.Builder()
                 .setServiceUuid(
-                    ParcelUuid(heartRateServiceUuid)
+                    ParcelUuid(
+                        heartRateServiceUuid
+                    )
                 )
                 .build()
 
@@ -395,12 +476,15 @@ fun ConconiScreen(
                 .build()
 
         try {
+
             scanner.startScan(
                 listOf(filter),
                 settings,
                 scanCallback
             )
+
         } catch (_: SecurityException) {
+
             heartRateStatus =
                 "Bluetooth permission denied"
         }
@@ -408,7 +492,8 @@ fun ConconiScreen(
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
+            ActivityResultContracts
+                .RequestMultiplePermissions()
         ) { permissions ->
 
             val granted =
@@ -424,7 +509,10 @@ fun ConconiScreen(
 
     fun connectHeartRateMonitor() {
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (
+            Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.S
+        ) {
 
             permissionLauncher.launch(
                 arrayOf(
@@ -448,6 +536,7 @@ fun ConconiScreen(
     // ---------------------------------------------------------
 
     fun playShortBeep() {
+
         val player = MediaPlayer.create(
             context,
             R.raw.conconi_beep
@@ -461,10 +550,15 @@ fun ConconiScreen(
     }
 
     suspend fun playLongBeep() {
+
         playShortBeep()
+
         delay(200.milliseconds)
+
         playShortBeep()
+
         delay(200.milliseconds)
+
         playShortBeep()
     }
 
@@ -480,7 +574,8 @@ fun ConconiScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment =
+                Alignment.CenterHorizontally
         ) {
 
             Text(
@@ -518,18 +613,22 @@ fun ConconiScreen(
             )
 
             Text(
-                text = "Time: ${elapsedSeconds.toInt() / 60}:${
-                    (elapsedSeconds.toInt() % 60)
-                        .toString()
-                        .padStart(2, '0')
-                }"
+                text =
+                    "Time: ${
+                        elapsedSeconds.toInt() / 60
+                    }:${
+                        (elapsedSeconds.toInt() % 60)
+                            .toString()
+                            .padStart(2, '0')
+                    }"
             )
 
-            val remainingSeconds = maxOf(
-                0.0,
-                segmentDurationSeconds -
-                        segmentElapsedSeconds
-            )
+            val remainingSeconds =
+                maxOf(
+                    0.0,
+                    segmentDurationSeconds -
+                            segmentElapsedSeconds
+                )
 
             val targetTime =
                 elapsedSeconds + remainingSeconds
@@ -546,23 +645,29 @@ fun ConconiScreen(
 
             Text(
                 text =
-                    "Remaining: ${remainingSeconds.toInt()} s"
+                    "Remaining: ${
+                        remainingSeconds.toInt()
+                    } s"
             )
 
             LinearProgressIndicator(
                 progress = {
+
                     if (segmentDurationSeconds > 0) {
+
                         (
                                 segmentElapsedSeconds /
                                         segmentDurationSeconds
                                 )
                             .toFloat()
                             .coerceIn(0f, 1f)
+
                     } else {
                         0f
                     }
                 },
-                modifier = Modifier.padding(top = 8.dp)
+                modifier =
+                    Modifier.padding(top = 8.dp)
             )
         }
 
@@ -678,9 +783,10 @@ fun ConconiScreen(
                     }
                 }
             },
-            modifier = Modifier.align(
-                Alignment.BottomCenter
-            )
+            modifier =
+                Modifier.align(
+                    Alignment.BottomCenter
+                )
         ) {
 
             Text(

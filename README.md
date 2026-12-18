@@ -1,6 +1,6 @@
 # Beeply
 
-Beeply is an Android application developed as a personal project to support the execution of [Conconi tests](https://de.wikipedia.org/wiki/Conconi-Test). It guides users through the test and records heart rate data from a connected Bluetooth heart rate sensor.
+Beeply is an Android application developed as a personal project to support the execution of [Conconi tests]([https://de.wikipedia.org/wiki/Conconi-Test](https://en.wikipedia.org/wiki/Conconi_test)). It guides users through the test and records heart rate data from a connected Bluetooth heart rate sensor.
 
 The application was primarily developed for my own use, with the goal of having a simple tool to conduct and track Conconi tests.
 
